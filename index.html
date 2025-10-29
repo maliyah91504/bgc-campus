@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Black Girls CODE Academy - Campus Flow</title>
+<style>
+  body { margin:0; background:#e0d4f0; font-family:Arial; overflow:hidden; }
+  #dashboard {
+    position:absolute; top:10px; right:10px; width:300px;
+    background:rgba(255,255,255,0.95); padding:10px; border-radius:10px;
+  }
+  .kpi { margin-bottom:8px; font-weight:bold; font-size:16px; }
+  #volunteerForm {
+    display:none; position:absolute; top:100px; left:50%; transform:translateX(-50%);
+    background:white; padding:15px; border-radius:10px; z-index:10; width:320px;
+    box-shadow:0 0 10px rgba(0,0,0,0.3);
+  }
+  #volunteerForm label { display:block; margin-top:8px; font-size:14px; }
+  #volunteerForm button { margin-top:12px; background:magenta; color:white; border:none; padding:6px 12px; border-radius:5px; cursor:pointer; font-size:14px; }
+  #schoolBanner {
+    position:absolute; top:0; left:0; width:100%; text-align:center;
+    font-size:32px; font-weight:bold; color:#6c2dc7; padding:10px 0;
+    background:linear-gradient(to right, #f5c3f0, #b07dfd);
+    box-shadow:0 3px 5px rgba(0,0,0,0.2);
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+</head>
+<body>
+
+<div id="schoolBanner">Black Girls CODE Academy</div>
+
+<div id="dashboard">
+  <div class="kpi">Unfilled Roles: <span id="unfilled">12</span></div>
+  <div class="kpi">Matched Volunteers: <span id="matched">0</span></div>
+  <div class="kpi">Efficiency: <span id="efficiency">0%</span></div>
+</div>
+
+<div id="volunteerForm">
+  <h3>Volunteer Sign-In</h3>
+  <label>Skills:
+    <select id="skills">
+      <option value="Python">Python</option>
+      <option value="WebDev">Web Development</option>
+      <option value="AI">AI</option>
+      <option value="Scratch">Scratch</option>
+      <option value="DigitalArts">Digital Arts</option>
+      <option value="Cybersecurity">Cybersecurity</option>
+      <option value="Robotics">Robotics</option>
+    </select>
+  </label>
+  <label>Role:
+    <select id="role">
+      <option value="Lead">Lead Instructor</option>
+      <option value="TA">Teaching Assistant</option>
+      <option value="Support">Support</option>
+    </select>
+  </label>
+  <label>Location:
+    <select id="location">
+      <option value="Atlanta">Atlanta Chapter</option>
+      <option value="NYC">NYC Chapter</option>
+      <option value="Houston">Houston Chapter</option>
+    </select>
+  </label>
+  <button id="submitForm">Submit</button>
+</div>
+
+<script>
+const config = {
+    type: Phaser.AUTO,
+    width: 1000,
+    height: 650,
+    backgroundColor: 0xe0d4f0,
+    physics: { default: 'arcade' },
+    scene: { preload: preload, create: create, update: update }
+};
+
+const game = new Phaser.Game(config);
+
+let sceneRef;
+let volunteers = [];
+let classrooms = [];
+let volunteerSpeed = 180;
+let dashboard = { unfilled: 12, matched: 0, efficiency: 0 };
+let formActiveVolunteer = null;
+
+// Emoji avatars for diversity
+const volunteerAvatars = ['🧑🏾‍💻','🧑🏽‍💻','🧑🏻‍💻','👩🏽‍💻','👩🏾‍💻','👩🏻‍💻'];
+const studentAvatars = ['👩🏾‍💻','👩🏽‍💻','👩🏻‍💻','🧑🏾‍💻','🧑🏽‍💻','🧑🏻‍💻'];
+
+function preload(){}
+
+function create(){
+    sceneRef = this;
+
+    // Hallways
+    const graphics = sceneRef.add.graphics();
+    graphics.fillStyle(0xc7b4e6,1);
+    graphics.fillRect(100,50,600,550);
+
+    // Classrooms (4–5)
+    classrooms.push(createClassroom('Web Dev', 750, 100, 5));
+    classrooms.push(createClassroom('Robotics', 750, 250, 4));
+    classrooms.push(createClassroom('Digital Arts', 750, 400, 3));
+    classrooms.push(createClassroom('AI & ML', 750, 550, 4));
+
+    // Add students in classrooms
+    classrooms.forEach(cls => {
+        for(let i=0;i<cls.capacity;i++){
+            const s = sceneRef.add.text(cls.x+Math.random()*40-20, cls.y+Math.random()*30-15, studentAvatars[Math.floor(Math.random()*studentAvatars.length)],{fontSize:'24px'});
+            cls.students.push(s);
+        }
+    });
+
+    // Auto-spawn volunteers
+    sceneRef.time.addEvent({
+        delay: 1500,
+        loop: true,
+        callback: spawnVolunteer
+    });
+}
+
+function createClassroom(name,x,y,capacity){
+    const cls = {name, x, y, capacity, filled:0, students:[]};
+    cls.sprite = sceneRef.add.text(x,y,name,{fontSize:'22px', color:'#4b0082'}).setOrigin(0.5);
+    return cls;
+}
+
+function spawnVolunteer(){
+    const v = sceneRef.add.text(50, Math.random()*500 + 50, volunteerAvatars[Math.floor(Math.random()*volunteerAvatars.length)], {fontSize:'32px'}).setInteractive();
+    v.targetClass = null;
+    v.data = null;
+    volunteers.push(v);
+    v.on('pointerdown', ()=>showForm(v));
+}
+
+function showForm(vol){
+    formActiveVolunteer = vol;
+    document.getElementById('volunteerForm').style.display = 'block';
+}
+
+document.getElementById('submitForm').addEventListener('click', ()=>{
+    if(!formActiveVolunteer) return;
+    const skills = document.getElementById('skills').value;
+    const role = document.getElementById('role').value;
+    const location = document.getElementById('location').value;
+    formActiveVolunteer.data = {skills, role, location};
+    document.getElementById('volunteerForm').style.display = 'none';
+
+    // Glow animation on submit
+    sceneRef.tweens.add({
+        targets: formActiveVolunteer,
+        scale: 1.5,
+        duration: 200,
+        yoyo: true
+    });
+
+    assignVolunteer(formActiveVolunteer);
+    formActiveVolunteer = null;
+});
+
+function assignVolunteer(vol){
+    let bestScore=-1;
+    let bestClass=null;
+    classrooms.forEach(cls=>{
+        if(cls.filled<cls.capacity){
+            let score=0;
+            if(vol.data.skills.toLowerCase().includes(cls.name.toLowerCase().split(' ')[0])) score+=5;
+            score+=3; // availability placeholder
+            score+=2; // priority placeholder
+            if(score>bestScore){ bestScore=score; bestClass=cls; }
+        }
+    });
+    if(bestClass){
+        vol.targetClass = bestClass;
+        dashboard.matched++;
+        dashboard.unfilled--;
+        dashboard.efficiency = Math.round((dashboard.matched/(dashboard.matched+dashboard.unfilled))*100);
+        updateDashboard();
+    }
+}
+
+function updateDashboard(){
+    document.getElementById('unfilled').innerText = dashboard.unfilled;
+    document.getElementById('matched').innerText = dashboard.matched;
+    document.getElementById('efficiency').innerText = dashboard.efficiency+'%';
+}
+
+function update(){
+    volunteers.forEach(vol=>{
+        if(vol.targetClass){
+            const dx = vol.targetClass.x - vol.x;
+            const dy = vol.targetClass.y - vol.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if(dist>5){
+                vol.x += dx/dist * volunteerSpeed * 0.016;
+                vol.y += dy/dist * volunteerSpeed * 0.016;
+            } else {
+                vol.targetClass.filled++;
+                const conf = sceneRef.add.text(vol.targetClass.x+Math.random()*30-15, vol.targetClass.y+Math.random()*30-15, '✨',{fontSize:'24px', color:'#ff69b4'});
+                setTimeout(()=>{ conf.destroy(); },500);
+                vol.targetClass = null;
+            }
+        }
+    });
+}
+</script>
+</body>
+</html>
